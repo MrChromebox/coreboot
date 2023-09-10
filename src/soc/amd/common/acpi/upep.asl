@@ -15,8 +15,11 @@
 #define  PEPD_DSM_NOTIFICATION_MS_ENTRY			7
 #define  PEPD_DSM_NOTIFICATION_MS_EXIT			8
 
+External(\_SB.ESDX, MethodObj)
 External(\_SB.MS0X, MethodObj)
 External(\_SB.MPHK, MethodObj)
+External(\_SB.PCI0.LPCB.EC0.ESDX, MethodObj)
+External(\_SB.PCI0.LPCB.EC0.S0IX, MethodObj)
 
 /*
  * Power Engine Plug-in Device
@@ -82,7 +85,7 @@ Scope (\_SB) {
 				}
 				Default {
 					/* Unknown function */
-					Return (Buffer() { 0x00 })
+					Return (0)
 				}
 			}
 		}
@@ -103,16 +106,17 @@ Scope (\_SB) {
 					CreateWordField(Local0, 0x00, SUPP)
 
 					SUPP = PEPD_DSM_NOTIFICATION_ADDITIONAL_FUNCTIONS
+					/* Always advertise display + LP (Chrome EC / board hooks). */
+					SUPP |= 1 << PEPD_DSM_NOTIFICATION_DISPLAY_OFF
+					SUPP |= 1 << PEPD_DSM_NOTIFICATION_DISPLAY_ON
 					SUPP |= 1 << PEPD_DSM_NOTIFICATION_LOW_POWER_ENTRY
 					SUPP |= 1 << PEPD_DSM_NOTIFICATION_LOW_POWER_EXIT
 
 					/*
-					 * Boards with a modern-standby hook support the full
-					 * notification set used by the reference firmware.
+					 * Boards with a modern-standby hook also support MS
+					 * entry/exit used by the reference firmware.
 					 */
 					If (CondRefOf (\_SB.MPHK)) {
-						SUPP |= 1 << PEPD_DSM_NOTIFICATION_DISPLAY_OFF
-						SUPP |= 1 << PEPD_DSM_NOTIFICATION_DISPLAY_ON
 						SUPP |= 1 << PEPD_DSM_NOTIFICATION_MS_ENTRY
 						SUPP |= 1 << PEPD_DSM_NOTIFICATION_MS_EXIT
 					}
@@ -120,51 +124,76 @@ Scope (\_SB) {
 					Return (Local0)
 				}
 				Case (PEPD_DSM_NOTIFICATION_DISPLAY_OFF) {
+					/* Inform the EC */
+					If (CondRefOf (\_SB.PCI0.LPCB.EC0.ESDX)){
+						\_SB.PCI0.LPCB.EC0.ESDX(0)
+					}
+					/* provide board level hook */
+					If (CondRefOf (\_SB.ESDX)) {
+						\_SB.ESDX(0)
+					}
 					If (CondRefOf (\_SB.MPHK)) {
 						\_SB.MPHK(PEPD_DSM_NOTIFICATION_DISPLAY_OFF)
 					}
-					Return (Buffer() { 0x00 })
+					Return (0)
 				}
 				Case (PEPD_DSM_NOTIFICATION_DISPLAY_ON) {
+					/* Inform the EC */
+					If (CondRefOf (\_SB.PCI0.LPCB.EC0.ESDX)){
+						\_SB.PCI0.LPCB.EC0.ESDX(1)
+					}
+					/* provide board level hook */
+					If (CondRefOf (\_SB.ESDX)) {
+						\_SB.ESDX(1)
+					}
 					If (CondRefOf (\_SB.MPHK)) {
 						\_SB.MPHK(PEPD_DSM_NOTIFICATION_DISPLAY_ON)
 					}
-					Return (Buffer() { 0x00 })
+					Return (0)
 				}
 				Case (PEPD_DSM_NOTIFICATION_LOW_POWER_ENTRY) {
-					/* Notify EC of low-power entry, then board S0ix hook */
+					/* Inform the EC */
+					If (CondRefOf (\_SB.PCI0.LPCB.EC0.S0IX)){
+						\_SB.PCI0.LPCB.EC0.S0IX(1)
+					}
 					If (CondRefOf (\_SB.MPHK)) {
 						\_SB.MPHK(PEPD_DSM_NOTIFICATION_LOW_POWER_ENTRY)
 					}
+					/* provide board level S0ix hook */
 					If (CondRefOf (\_SB.MS0X)) {
 						\_SB.MS0X(1)
 					}
-					Return (Buffer() { 0x00 })
+					Return (0)
 				}
 				Case (PEPD_DSM_NOTIFICATION_LOW_POWER_EXIT) {
+					/* Inform the EC */
+					If (CondRefOf (\_SB.PCI0.LPCB.EC0.S0IX)){
+						\_SB.PCI0.LPCB.EC0.S0IX(0)
+					}
 					If (CondRefOf (\_SB.MPHK)) {
 						\_SB.MPHK(PEPD_DSM_NOTIFICATION_LOW_POWER_EXIT)
 					}
+					/* provide board level S0ix hook */
 					If (CondRefOf (\_SB.MS0X)) {
 						\_SB.MS0X(0)
 					}
-					Return (Buffer() { 0x00 })
+					Return (0)
 				}
 				Case (PEPD_DSM_NOTIFICATION_MS_ENTRY) {
 					If (CondRefOf (\_SB.MPHK)) {
 						\_SB.MPHK(PEPD_DSM_NOTIFICATION_MS_ENTRY)
 					}
-					Return (Buffer() { 0x00 })
+					Return (0)
 				}
 				Case (PEPD_DSM_NOTIFICATION_MS_EXIT) {
 					If (CondRefOf (\_SB.MPHK)) {
 						\_SB.MPHK(PEPD_DSM_NOTIFICATION_MS_EXIT)
 					}
-					Return (Buffer() { 0x00 })
+					Return (0)
 				}
 				Default {
 					/* Unknown function */
-					Return (Buffer() { 0x00 })
+					Return (0)
 				}
 			}
 		}
@@ -177,27 +206,23 @@ Scope (\_SB) {
 		 * Arg2: Function Index
 		 */
 		Method (_DSM, 4, Serialized)  {
-			Switch (ToBuffer(Arg0)) {
-				Case (ToUUID(PEPD_DSM_UUID)) {
-					/* Unsupported Revision */
-					If (ToInteger(Arg1) != 0) {
-						Return (Buffer() { 0x00 })
-					}
+			If (Arg0 == ToUUID(PEPD_DSM_UUID)){
+				/* Unsupported Revision */
+				If (ToInteger(Arg1) != 0) {
+					Return (Buffer() { 0x00 })
+				}
 
-					Return (DSM0(Arg2))
-				}
-				Case (ToUUID(PEPD_DSM_NOTIFICATIONS_UUID)) {
-					/* Unsupported Revision */
-					If (ToInteger(Arg1) != 0) {
-						Return (Buffer() { 0x00 })
-					}
-
-					Return (DSM1(Arg2))
-				}
-				Default {
-					Return (Buffer { 0x00 })
-				}
+				Return (DSM0(Arg2))
 			}
+			If (Arg0 == ToUUID(PEPD_DSM_NOTIFICATIONS_UUID)){
+				/* Unsupported Revision */
+				If (ToInteger(Arg1) != 0) {
+					Return (Buffer() { 0x00 })
+				}
+
+				Return (DSM1(Arg2))
+			}
+			Return (Buffer { 0x00 })
 		}
 	}
 }
