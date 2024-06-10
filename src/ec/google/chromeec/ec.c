@@ -1716,6 +1716,9 @@ void google_chromeec_init(void)
 	if (CONFIG(VENDOR_FRAMEWORK))
 		return;
 
+	/* Run EC sync */
+	google_chromeec_swsync();
+
 	/* Enable automatic fan control */
 	if (get_uint_option("auto_fan_control", google_chromeec_has_fan())) {
 		ec_cmd_thermal_auto_fan_ctrl(PLAT_EC);
