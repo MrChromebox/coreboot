@@ -368,7 +368,25 @@ chip soc/intel/pantherlake
 			# EC NPCX shared memory: 0x800-0x8FF
 			register "gen4_dec" = "LPC_IO(0x800, 0x100)"
 			chip ec/google/chromeec
-				device pnp 0c09.0 alias chrome_ec on end
+				device pnp 0c09.0 alias chrome_ec on
+					# Expose the EC I2C buses behind the CCG8 PD
+					# controllers to the OS via the CrosEC I2C tunnel
+					# (GOOG0012) for firmware updates over I2C.
+					# PD controller 0: EC I2C bus 1 (I2C_PORT_PD_MCU0), 7-bit addr 0x42
+					chip ec/google/chromeec/i2c_tunnel
+						register "name" = ""PDC0""
+						register "uid" = "0"
+						register "remote_bus" = "1"
+						device generic 0 on end
+					end
+					# PD controller 1: EC I2C bus 2 (I2C_PORT_PD_MCU1), 7-bit addr 0x40
+					chip ec/google/chromeec/i2c_tunnel
+						register "name" = ""PDC1""
+						register "uid" = "1"
+						register "remote_bus" = "2"
+						device generic 1 on end
+					end
+				end
 			end
 		end
 
