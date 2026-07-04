@@ -11,6 +11,7 @@ ramstage-y += fadt.c
 ramstage-y += gpio.c
 ramstage-y += hda_verb.c
 ramstage-y += ramstage.c
+ramstage-$(CONFIG_DRIVERS_OPTION_CFR) += devtree.c
 
 # Embed the EC firmware into the SI_EC region, outside the BIOS region.
 ifneq ($(CONFIG_FRAMEWORK_EC_FW_FILE),"")
