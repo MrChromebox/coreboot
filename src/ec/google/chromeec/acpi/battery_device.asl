@@ -80,6 +80,17 @@ Device (BATTERY_NAME)
 	{
 		Return (BBST (BATTERY_INDEX, PBST, RefOf (BSTP)))
 	}
+
+#if BATTERY_INDEX == 0
+#ifdef EC_FRAMEWORK_ACPI_SHARED_MEM_IO
+	// Battery Trip Point: Framework EC raises host event 60 (_Q3C)
+	// when the remaining capacity crosses this threshold.
+	Method (_BTP, 1, NotSerialized)
+	{
+		BTPT = Arg0
+	}
+#endif
+#endif
 }
 
 #undef BATTERY_NAME
