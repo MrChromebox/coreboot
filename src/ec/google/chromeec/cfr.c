@@ -103,6 +103,23 @@ static const struct sm_object tcss_display_detection = SM_DECLARE_BOOL({
 	.default_value	= CONFIG(ENABLE_TCSS_DISPLAY_DETECTION),
 }, WITH_CALLBACK(update_tcss_display_detection));
 
+static const struct sm_object ec_sw_sync = SM_DECLARE_BOOL({
+	.opt_name	= "ec_sw_sync",
+	.ui_name	= "EC Software Sync",
+	.ui_helptext	= "Enable or disable updating of EC-RW firmware",
+	.default_value	= true,
+});
+
+static const struct sm_object ec_rw_jump = SM_DECLARE_BOOL({
+	.opt_name	= "ec_rw_jump",
+	.ui_name	= "Use EC-RW Firmware",
+	.ui_helptext	= "Jump to EC-RW firmware after EC SW Sync. "
+			  "Warning: Disabling EC-RW may result in undefined behavior, ranging "
+			  "from USB-C/TBT accessories not working to the keyboard not working. "
+			  "If disabled, EC-RO firmware will be used instead.",
+	.default_value	= true,
+});
+
 /*
  * Battery sustainer (EC_CMD_CHARGE_CONTROL v2+).
  * Master switch gates the min/max thresholds; all are hidden when the EC
@@ -190,6 +207,8 @@ static const __cfr_form struct sm_obj_form chromeec = {
 		&ec_charge_limit_override,
 		&ec_max_charge,
 		&ec_min_charge,
+		&ec_sw_sync,
+		&ec_rw_jump,
 		NULL,
 	},
 };
