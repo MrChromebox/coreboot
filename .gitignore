@@ -12,8 +12,6 @@ coreboot-builds/
 coreboot-builds*/
 generated/
 
-site-local
-
 *.\#
 *.a
 *.bin
