@@ -193,6 +193,28 @@ efi/ipxe.efi-compression := LZMA
 endif
 endif
 
+# UNDI NIC drivers: always CBFS (efi/<name>), never embedded in the edk2 FV.
+# CbfsPayloadAssetsDxe probes these names at runtime when present.
+ifeq ($(CONFIG_EDK2_NETWORK_DRIVERS),y)
+EDK2_UNDI_BLOB_DIR := 3rdparty/blobs/drivers/efi
+cbfs-files-y += efi/RtkUndiDxe.efi
+efi/RtkUndiDxe.efi-file := $(EDK2_UNDI_BLOB_DIR)/RtkUndiDxe.efi
+efi/RtkUndiDxe.efi-type := raw
+efi/RtkUndiDxe.efi-compression := LZMA
+cbfs-files-y += efi/RtkUsbUndiDxe.efi
+efi/RtkUsbUndiDxe.efi-file := $(EDK2_UNDI_BLOB_DIR)/RtkUsbUndiDxe.efi
+efi/RtkUsbUndiDxe.efi-type := raw
+efi/RtkUsbUndiDxe.efi-compression := LZMA
+cbfs-files-y += efi/Ax88179.efi
+efi/Ax88179.efi-file := $(EDK2_UNDI_BLOB_DIR)/Ax88179.efi
+efi/Ax88179.efi-type := raw
+efi/Ax88179.efi-compression := LZMA
+cbfs-files-y += efi/Ax88772.efi
+efi/Ax88772.efi-file := $(EDK2_UNDI_BLOB_DIR)/Ax88772.efi
+efi/Ax88772.efi-type := raw
+efi/Ax88772.efi-compression := LZMA
+endif
+
 ifeq ($(CONFIG_PAYLOAD_EDK2)$(CONFIG_SMMSTORE)$(CONFIG_DRIVERS_OPTION_CFR),yyy)
 ifeq ($(CONFIG_DRIVERS_EFI_VARIABLE_STORE),)
 show_notices:: warn_no_option_cfr_enabled
@@ -287,6 +309,7 @@ EDK2_PAYLOAD_ARGS = \
 	MFLAGS= MAKEFLAGS= \
 	CONFIG_EDK2_IPXE=$(CONFIG_EDK2_ENABLE_IPXE) \
 	CONFIG_EDK2_IPXE_OPTION_NAME=$(CONFIG_EDK2_IPXE_OPTION_NAME) \
+	CONFIG_EDK2_NETWORK_DRIVERS=$(CONFIG_EDK2_NETWORK_DRIVERS) \
 	CONFIG_EDK2_USE_LVGL_RENDERER=$(CONFIG_EDK2_USE_LVGL_RENDERER)
 
 $(obj)/UEFIPAYLOAD.fd: $(DOTCONFIG) $(IPXE_EFI)

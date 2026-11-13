@@ -383,4 +383,20 @@ config EDK2_IPXE_OPTION_NAME
 	  of EDK2 Payload. This name will be passed as PCD to the EDK2 build
 	  system.
 
+config EDK2_NETWORK_DRIVERS
+	bool "Add edk2 UNDI network drivers to CBFS"
+	depends on !EDK2_REPO_OFFICIAL
+	default n
+	help
+	  Add the Realtek and ASIX UNDI EFI drivers from
+	  3rdparty/blobs/drivers/efi/ to CBFS as efi/<name>.efi. The edk2
+	  payload probes those names at runtime and installs any that are
+	  present; they are not embedded in the firmware volume.
+
+	  Drivers included:
+	  - efi/RtkUndiDxe.efi
+	  - efi/RtkUsbUndiDxe.efi
+	  - efi/Ax88179.efi
+	  - efi/Ax88772.efi
+
 endif
