@@ -35,9 +35,9 @@ is
    function Default_Framebuffer_Pipe return Pipe_Index
    is
    begin
-      -- Display probing may leave pipes disabled in front of active ones,
-      -- e.g. on i945 LVDS has to use pipe B, and on Braswell port D can
-      -- only be driven by pipe C.
+      -- Update_Outputs may leave lower pipes disabled when a generation
+      -- can only drive an output from a later pipe (i945 LVDS, Braswell
+      -- port D).
       for i in Pipe_Index loop
          if configs (i).Port /= Disabled then
             return i;
@@ -87,22 +87,6 @@ is
       end loop;
    end Setup_Framebuffer;
 
-   -- Disables pipes whose output failed to come up, e.g. a DP sink
-   -- that answered on AUX but failed link training.
-   procedure Drop_Failed_Outputs (dropped : out Boolean)
-   is
-      active : Pipe_Configs;
-   begin
-      dropped := False;
-      HW.GFX.GMA.Get_Active_Configs (active);
-      for i in Pipe_Index loop
-         if configs (i).Port /= Disabled and active (i).Port = Disabled then
-            configs (i).Port := Disabled;
-            dropped := True;
-         end if;
-      end loop;
-   end Drop_Failed_Outputs;
-
    procedure gfxinit (lightup_ok : out Interfaces.C.int)
    is
       use type word64;
@@ -120,8 +104,6 @@ is
 
       fbinfo : Interfaces.C.int;
 
-      dropped : boolean;
-
    begin
       lightup_ok := 0;
 
@@ -131,7 +113,7 @@ is
          ports := Mainboard.ports;
          HW.GFX.GMA.Display_Probing.Scan_Ports (configs, ports);
 
-         if configs (Default_Framebuffer_Pipe).Port /= Disabled then
+         if configs (Primary).Port /= Disabled then
             Setup_Framebuffer (fb);
 
             pragma Debug (HW.GFX.GMA.Dump_Configs (configs));
@@ -144,12 +126,11 @@ is
             if success then
                HW.GFX.GMA.Update_Outputs (configs);
 
-               -- A failed output may have constrained the framebuffer
-               -- size, resize it to fit the remaining ones only.
-               Drop_Failed_Outputs (dropped);
-               if dropped and
-                  configs (Default_Framebuffer_Pipe).Port /= Disabled
-               then
+               -- Sync to the pipes that actually came up. Update_Outputs
+               -- may have moved outputs to generation-specific pipes, and
+               -- some may have failed (e.g. DP link training).
+               HW.GFX.GMA.Get_Active_Configs (configs);
+               if configs (Default_Framebuffer_Pipe).Port /= Disabled then
                   Setup_Framebuffer (resized_fb);
                   if resized_fb /= fb then
                      fb := resized_fb;
