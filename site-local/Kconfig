@@ -1,0 +1,82 @@
+#
+# MrChromebox Kconfig overrides
+#
+# Consolidates overrides here vs in individual board configs or via editing source directly
+#
+
+
+# No need to output POST codes
+config NO_POST
+	default y
+
+# Add VPD to FMAP by default
+config VPD
+	default y if !VENDOR_EMULATION
+
+# Read serial from VPD if used
+config SMBIOS_SERIAL_FROM_VPD
+	default y if !DRIVERS_GENERIC_CBFS_SERIAL && !VENDOR_EMULATION
+
+# FSP overrides
+config FSP_HEADER_PATH
+	default "src/vendorcode/intel/fsp/fsp2_0/geminilake/2.2.3.1" if SOC_INTEL_GEMINILAKE
+	default "3rdparty/blobs/soc/intel/twl/fsp/Include" if SOC_INTEL_ALDERLAKE_PCH_N
+	default "3rdparty/blobs/soc/intel/arl/fsp/Include" if SOC_INTEL_METEORLAKE
+
+config FSP_M_FILE
+	default "3rdparty/blobs/soc/intel/glk/fsp/release/Fsp_M.fd" if SOC_INTEL_GEMINILAKE
+
+config FSP_S_FILE
+	default "3rdparty/blobs/soc/intel/glk/fsp/release/Fsp_S.fd" if SOC_INTEL_GEMINILAKE
+
+config FSP_FD_PATH
+	default "3rdparty/blobs/soc/intel/twl/fsp/Fsp.fd" if SOC_INTEL_ALDERLAKE_PCH_N
+	default "3rdparty/blobs/soc/intel/arl/fsp/Fsp.fd" if SOC_INTEL_METEORLAKE
+
+config FSP_FULL_FD
+	default y if SOC_INTEL_ALDERLAKE_PCH_N
+	default y if SOC_INTEL_METEORLAKE
+
+config ADD_FSP_BINARIES
+	default y if SOC_INTEL_ALDERLAKE_PCH_N
+	default y if SOC_INTEL_METEORLAKE
+
+# PCIe hotplug defaults
+config PCIEXP_HOTPLUG_PREFETCH_MEM
+	default 0x100000000
+
+config PCIEXP_HOTPLUG_IO
+	default 0x2000
+
+# edk2 payload options
+
+config EDK2_TAG_OR_REV
+	default "origin/uefipayload_2611" if EDK2_REPO_MRCHROMEBOX
+
+config EDK2_BOOT_MANAGER_ESCAPE
+	default y
+
+config EDK2_FOLLOW_BGRT_SPEC
+	default y
+
+config EDK2_FULL_SCREEN_SETUP
+	default n
+
+# Disable serial output by default; allow enabling via CFR when present
+config CONSOLE_SERIAL
+	default n
+
+config CONSOLE_SERIAL_RUNTIME
+	default y if DRIVERS_OPTION_CFR && DRIVERS_UART && TPM_GOOGLE
+
+# BIOS Lock CFR option; defaults off via CONFIG_BOOTMEDIA_SMM_BWP
+config BOOTMEDIA_SMM_BWP_RUNTIME_OPTION
+	default y if DRIVERS_OPTION_CFR && SOC_INTEL_COMMON_BLOCK_SPI && HAVE_SMI_HANDLER
+
+# Ensure CBFS large enough for edk2
+config CBFS_SIZE
+	default 0x500000
+
+# Enable HWID DMI driver by default (except for Fizz and Nami, which set based on SKU ID)
+config DRIVERS_HWID_DMI
+	default y if VENDOR_GOOGLE && !BOARD_GOOGLE_BASEBOARD_FIZZ && !BOARD_GOOGLE_NAMI
