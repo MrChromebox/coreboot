@@ -39,6 +39,11 @@ static inline uint32_t gpio_read32(gpio_t gpio_num)
 	return read32(gpio_ctrl_ptr(gpio_num));
 }
 
+uintptr_t gpio_ctrl_address(gpio_t gpio_num)
+{
+	return (uintptr_t)gpio_ctrl_ptr(gpio_num);
+}
+
 static inline void gpio_write32(gpio_t gpio_num, uint32_t value)
 {
 	write32(gpio_ctrl_ptr(gpio_num), value);

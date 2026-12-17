@@ -86,6 +86,8 @@ void gpio_configure_pads_with_override(const struct soc_amd_gpio *base_cfg,
 void gpio_configure_pads(const struct soc_amd_gpio *gpio_list_ptr, size_t size);
 /* Return the interrupt status and clear if set. */
 int gpio_interrupt_status(gpio_t gpio);
+/* MMIO address of the GPIO control register. */
+uintptr_t gpio_ctrl_address(gpio_t gpio);
 /* Implemented by soc, provides table of available GPIO mapping to Gevents */
 void soc_get_gpio_event_table(const struct soc_amd_event **table, size_t *items);
 
