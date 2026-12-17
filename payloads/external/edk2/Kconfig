@@ -340,10 +340,17 @@ config EDK2_GOP_FILE
 
 config EDK2_DISABLE_TPM
 	bool "Disable TPM support in edk2"
-	default y if EDK2_REPO_MRCHROMEBOX && TPM_GOOGLE_CR50 && SOC_AMD_COMMON
+	default y if EDK2_REPO_MRCHROMEBOX && TPM_GOOGLE && !TPM_MEASURED_BOOT
 	help
-	  Select this option to disable TPM support in edk2. This is necessary to avoid boot
-	  hangs on some boards with a CR50 TPM, particularly those with an AMD Zen SoC.
+	  Select this option to disable TPM support in edk2.
+
+config EDK2_GSC_TPM
+	bool "GSC TPM support"
+	default y if EDK2_REPO_MRCHROMEBOX && TPM_GOOGLE && TPM_MEASURED_BOOT
+	help
+	  Select this option to build the edk2 driver for a Google CR50 or Ti50.
+	  The TPM 1.2 stack is disabled, because it probes the non-existent MMIO
+	  device and hangs.
 
 config EDK2_USE_LAPIC_TIMER
 	bool "Use LAPIC timer instead of HPET"
