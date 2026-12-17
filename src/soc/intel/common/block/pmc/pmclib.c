@@ -14,6 +14,7 @@
 #include <intelblocks/pmclib.h>
 #include <intelblocks/gpio.h>
 #include <intelblocks/tco.h>
+#include <drivers/tpm/tpm_fifo.h>
 #include <option.h>
 #include <reset.h>
 #include <security/vboot/vboot_common.h>
@@ -604,6 +605,19 @@ int acpi_get_gpe(int gpe)
 	} while (sts & mask);
 
 	return rc;
+}
+
+int tpm_fifo_describe_ready(struct lb_tpm_fifo *info)
+{
+	int gpe = CONFIG_TPM_TIS_ACPI_INTERRUPT;
+
+	if (!info || gpe <= 0 || gpe > GPE_MAX)
+		return -1;
+
+	info->ready = LB_TPM_FIFO_READY_IO;
+	info->i2c.addr = ACPI_BASE_ADDRESS + GPE0_STS(gpe / 32);
+	info->i2c.mask = 1u << (gpe % 32);
+	return 0;
 }
 
 /*
