@@ -21,6 +21,7 @@
 #include <delay.h>
 #include <device/i2c_simple.h>
 #include <drivers/tpm/cr50.h>
+#include <drivers/tpm/tpm_fifo.h>
 #include <endian.h>
 #include <security/tpm/tis.h>
 #include <string.h>
@@ -501,6 +502,9 @@ tpm_result_t tpm_vendor_init(struct tpm_chip *chip, unsigned int bus, uint32_t d
 
 	printk(BIOS_DEBUG, "GSC TPM 2.0 (i2c %u:0x%02x id %#x)\n",
 	       bus, dev_addr, did_vid >> 16);
+
+	if (ENV_RAMSTAGE)
+		tpm_fifo_note_i2c(bus, dev_addr);
 
 	if (tpm_first_access_this_boot()) {
 		/* This is called for the side-effect of printing the version string. */

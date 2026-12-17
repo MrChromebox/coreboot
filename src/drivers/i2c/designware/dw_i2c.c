@@ -6,6 +6,7 @@
 #include <device/device.h>
 #include <device/i2c_bus.h>
 #include <device/i2c_simple.h>
+#include <drivers/tpm/tpm_fifo.h>
 #include <string.h>
 #include <timer.h>
 #include <types.h>
@@ -868,3 +869,22 @@ static int dw_i2c_dev_transfer(struct device *dev,
 const struct i2c_bus_operations dw_i2c_bus_ops = {
 	.transfer = dw_i2c_dev_transfer,
 };
+
+int tpm_fifo_describe_i2c(unsigned int bus, uint32_t addr, struct lb_tpm_fifo *info)
+{
+	uintptr_t base;
+
+	if (!info || (addr == 0) || (addr > 0x7f))
+		return -1;
+
+	base = dw_i2c_base_address(bus);
+	if (!base)
+		return -1;
+
+	memset(info, 0, sizeof(*info));
+	info->link = LB_TPM_FIFO_LINK_I2C;
+	info->ctrl = LB_TPM_FIFO_CTRL_DW_I2C;
+	info->mmio = base;
+	info->device = addr;
+	return 0;
+}
