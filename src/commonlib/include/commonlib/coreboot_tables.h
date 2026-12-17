@@ -94,6 +94,7 @@ enum {
 	LB_TAG_PANEL_POWEROFF		= 0x0049,
 	LB_TAG_SDHCI_NONPCI		= 0x004a,
 	LB_TAG_BOOT_REASON		= 0x004b,
+	LB_TAG_TPM_FIFO			= 0x004c,
 	/* The following options are CMOS-related */
 	LB_TAG_CMOS_OPTION_TABLE	= 0x00c8,
 	LB_TAG_OPTION			= 0x00c9,
@@ -604,6 +605,59 @@ struct lb_tpm_physical_presence {
 	uint8_t tpm_version;	/* 1: TPM1.2, 2: TPM2.0 */
 	uint8_t ppi_version;	/* BCD encoded */
 	uint8_t pad[2];
+};
+
+enum lb_tpm_fifo_link {
+	LB_TPM_FIFO_LINK_I2C = 1,
+	LB_TPM_FIFO_LINK_SPI = 2,
+};
+
+enum lb_tpm_fifo_ctrl {
+	LB_TPM_FIFO_CTRL_DW_I2C = 1,
+	LB_TPM_FIFO_CTRL_INTEL_GSPI = 2,
+};
+
+/*
+ * I2C ready IRQ. SPI leaves this NONE.
+ * IO writes ready_mask to an I/O port to clear the status bit.
+ * MMIO writes the register back with bit 29 clear. That bit is the AMD GPIO
+ * wake status, which shares a register with the interrupt status.
+ */
+enum lb_tpm_fifo_ready {
+	LB_TPM_FIFO_READY_NONE = 0,
+	LB_TPM_FIFO_READY_IO = 1,
+	LB_TPM_FIFO_READY_MMIO = 2,
+};
+
+#define LB_TPM_FIFO_MMIO_WAKE (1u << 29)
+
+/*
+ * FIFO TPM coreboot probed. Published only after that probe succeeds.
+ * link is the register protocol, ctrl the controller the payload drives,
+ * mmio that controller, and device the 7-bit I2C address or SPI chip select.
+ * The union is shared: I2C uses i2c, SPI uses spi (the chip-select register
+ * images for assert and deassert). Consumers must ignore a record whose size
+ * they do not understand past the fields they use. reserved is zero.
+ */
+struct lb_tpm_fifo {
+	uint32_t tag;
+	uint32_t size;
+	uint8_t link;
+	uint8_t ctrl;
+	uint8_t ready;
+	uint8_t reserved;
+	lb_uint64_t mmio;
+	uint32_t device;
+	union {
+		struct {
+			uint32_t cs_assert;
+			uint32_t cs_deassert;
+		} spi;
+		struct {
+			uint32_t addr;
+			uint32_t mask;
+		} i2c;
+	};
 };
 
 

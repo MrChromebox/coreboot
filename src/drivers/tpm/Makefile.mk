@@ -11,5 +11,6 @@ ramstage-$(CONFIG_HAVE_ACPI_TABLES) += ppi_stub.c
 endif
 
 all-$(CONFIG_TPM_GOOGLE) += cr50.c
+ramstage-$(CONFIG_TPM_GOOGLE) += tpm_fifo.c
 
 endif

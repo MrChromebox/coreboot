@@ -14,6 +14,7 @@
 #include <string.h>
 #include <boardid.h>
 #include <device/device.h>
+#include <drivers/tpm/tpm_fifo.h>
 #include <drivers/tpm/tpm_ppi.h>
 #include <drivers/option/cfr_frontend.h>
 #include <fmap.h>
@@ -656,6 +657,9 @@ static uintptr_t write_coreboot_table(uintptr_t rom_table_end)
 
 	if (CONFIG(TPM_PPI))
 		lb_tpm_ppi(head);
+
+	if (CONFIG(TPM_GOOGLE))
+		lb_tpm_fifo(head);
 
 	/* Add architecture records. */
 	lb_arch_add_records(head);
