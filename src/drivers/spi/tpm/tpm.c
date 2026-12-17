@@ -16,6 +16,7 @@
 #include <console/console.h>
 #include <delay.h>
 #include <drivers/tpm/cr50.h>
+#include <drivers/tpm/tpm_fifo.h>
 #include <endian.h>
 #include <security/tpm/tis.h>
 #include <string.h>
@@ -486,6 +487,9 @@ tpm_result_t tpm2_init(struct spi_slave *spi_if)
 
 	/* Do some GSC-specific things here. */
 	if (CONFIG(TPM_GOOGLE)) {
+		if (ENV_RAMSTAGE)
+			tpm_fifo_note_spi(spi_slave.bus, spi_slave.cs);
+
 		if (tpm_first_access_this_boot()) {
 			/* This is called for the side-effect of printing the firmware version
 			   string */

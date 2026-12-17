@@ -14,6 +14,7 @@
 #include <intelblocks/spi.h>
 #include <soc/iomap.h>
 #include <soc/pci_devs.h>
+#include <drivers/tpm/tpm_fifo.h>
 #include <string.h>
 #include <timer.h>
 
@@ -731,3 +732,33 @@ const struct spi_ctrlr gspi_ctrlr = {
 	.xfer = gspi_ctrlr_xfer,
 	.max_xfer_size = SPI_CTRLR_DEFAULT_MAX_XFER_SIZE,
 };
+
+int tpm_fifo_describe_spi(unsigned int bus, unsigned int cs, struct lb_tpm_fifo *info)
+{
+	struct gspi_ctrlr_params params;
+	uint32_t cs_ctrl, pol, assert_state, deassert_state;
+
+	if (!info)
+		return -1;
+
+	if (gspi_ctrlr_params_init(&params, bus))
+		return -1;
+
+	/*
+	 * Snapshot the chip-select register with only the state bit changed,
+	 * so the payload does not reimplement polarity or the GSPI version.
+	 */
+	cs_ctrl = gspi_read_mmio_reg(&params, SPI_CS_CONTROL);
+	pol = !!(cs_ctrl & CS_0_POL_MASK);
+	assert_state = gspi_csctrl_state(pol, CS_ASSERT);
+	deassert_state = gspi_csctrl_state(pol, CS_DEASSERT);
+
+	memset(info, 0, sizeof(*info));
+	info->link = LB_TPM_FIFO_LINK_SPI;
+	info->ctrl = LB_TPM_FIFO_CTRL_INTEL_GSPI;
+	info->mmio = params.mmio_base;
+	info->device = cs;
+	info->spi.cs_assert = (cs_ctrl & ~CS_STATE_MASK) | (assert_state << CS_STATE_SHIFT);
+	info->spi.cs_deassert = (cs_ctrl & ~CS_STATE_MASK) | (deassert_state << CS_STATE_SHIFT);
+	return 0;
+}
