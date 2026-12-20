@@ -8,8 +8,8 @@
 
 /* eSPI virtual wire reporting */
 #define EC_SCI_GPI		GPE0_ESPI
-/* EC wake is EC_PCH_INT which is routed to GPP_F17 pin */
-#define GPE_EC_WAKE		GPE0_DW2_17
+/* EC wake is EC_PCH_WAKE_ODL on GPD2/LAN_WAKE# */
+#define GPE_EC_WAKE		GPE0_LAN_WAK
 /* WP signal to PCH */
 #define GPIO_PCH_WP		GPP_E15
 /* EC in RW or RO */
