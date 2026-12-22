@@ -6,8 +6,10 @@
 #include <commonlib/bsd/helpers.h>
 #include <console/console.h>
 #include <device/pci_def.h>
+#include <device/pci_ids.h>
 #include <intelblocks/acpi.h>
 #include <intelblocks/pmc_ipc.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <types.h>
@@ -134,103 +136,148 @@ __weak struct min_sleep_state *soc_get_min_sleep_state_array(size_t *size)
 	return NULL;
 }
 
-static enum acpi_device_sleep_states get_min_sleep_state(
-	const struct device *dev, struct min_sleep_state *states_arr, size_t size)
+/*
+ * Devices listed with ACPI_DEVICE_SLEEP_NONE are emitted with the constraint
+ * disabled, as vendor firmware does. The Windows PEP otherwise requires an
+ * unlisted device's PoFx component to idle before entering DRIPS.
+ * Devices that are not listed at all are skipped.
+ */
+#define LPI_SKIP (-1)
+
+static int get_min_sleep_state(const struct device *dev,
+			       struct min_sleep_state *states_arr, size_t size)
 {
 	if (!is_dev_enabled(dev))
-		return ACPI_DEVICE_SLEEP_NONE;
+		return LPI_SKIP;
 	switch (dev->path.type) {
 	case DEVICE_PATH_APIC:
 		return MIN_DEVICE_STATE;
 
 	case DEVICE_PATH_PCI:
-		/* skip external buses*/
+		/* Skip external buses */
 		if ((dev->upstream->secondary != 0) || (!states_arr))
-			return ACPI_DEVICE_SLEEP_NONE;
+			return LPI_SKIP;
 		for (size_t i = 0; i < size; i++)
 			if (states_arr[i].pci_dev == dev->path.pci.devfn)
 				return states_arr[i].min_sleep_state;
 		printk(BIOS_WARNING, "Unknown min d_state for PCI: 00:%02x.%01x\n",
 				PCI_SLOT(dev->path.pci.devfn), PCI_FUNC(dev->path.pci.devfn));
-		return ACPI_DEVICE_SLEEP_NONE;
+		return LPI_SKIP;
 
 	default:
-		return ACPI_DEVICE_SLEEP_NONE;
+		return LPI_SKIP;
 	}
+}
+
+static void write_lpi_constraint(const char *path, int min_sleep_state)
+{
+	acpigen_write_package(3);
+	/*
+	 * Emit the device path as a string. The Windows PEP does not
+	 * resolve object references in this table.
+	 */
+	acpigen_write_string(path);
+	acpigen_write_integer(min_sleep_state == ACPI_DEVICE_SLEEP_NONE ?
+			      LPI_DISABLED : LPI_ENABLED);
+	if (min_sleep_state == ACPI_DEVICE_SLEEP_NONE)
+		min_sleep_state = ACPI_DEVICE_SLEEP_D0;
+	acpigen_write_package(2);
+	{
+		acpigen_write_integer(LPI_REVISION_0);
+		acpigen_write_package(2); /* no optional device info */
+		{
+			/* Assume constraints apply to all entries */
+			acpigen_write_integer(LPI_STATES_ALL);
+			/* min D-state */
+			acpigen_write_integer(min_sleep_state);
+		}
+		acpigen_write_package_end();
+	}
+	acpigen_write_package_end();
+	acpigen_write_package_end();
+}
+
+/*
+ * Storage behind a root port gets its own D3 constraint on the endpoint
+ * (RPxx.PXSX). Windows (Storport) only directs storage to D3 in Modern
+ * Standby when the PEP lists a D-state constraint for it.
+ */
+static bool has_storage_child(const struct device *dev)
+{
+	const struct device *child;
+
+	if (dev->path.type != DEVICE_PATH_PCI || !dev->downstream)
+		return false;
+
+	for (child = dev->downstream->children; child; child = child->sibling) {
+		if (child->enabled && child->path.type == DEVICE_PATH_PCI &&
+		    (child->class >> 16) == PCI_BASE_CLASS_STORAGE)
+			return true;
+	}
+	return false;
 }
 
 /* Generate the LPI constraint table */
 static void acpi_lpi_get_constraints(void *unused)
 {
 	unsigned int num_entries = 0;
+	unsigned int cpu_index = 0;
 	const struct device *dev;
-	enum acpi_device_sleep_states min_sleep_state;
+	int min_sleep_state;
 	size_t size;
 	struct min_sleep_state *states_arr = soc_get_min_sleep_state_array(&size);
+	char path[64];
 
 	if (size && states_arr) {
 		for (dev = all_devices; dev; dev = dev->next) {
 			if (!dev->enabled || dev->hidden)
 				continue;
-			if (get_min_sleep_state(dev, states_arr, size)
-				!= ACPI_DEVICE_SLEEP_NONE)
+			if (get_min_sleep_state(dev, states_arr, size) == LPI_SKIP)
+				continue;
+			num_entries++;
+			if (has_storage_child(dev))
 				num_entries++;
 		}
 	}
 	if (!num_entries) {
 		acpi_gen_default_lpi_constraints();
-	} else {
-		acpigen_emit_byte(RETURN_OP);
-		acpigen_write_package(num_entries);
-
-		size_t cpu_index = 0;
-		for (dev = all_devices; dev; dev = dev->next) {
-			if (!dev->enabled || dev->hidden)
-				continue;
-			min_sleep_state = get_min_sleep_state(dev, states_arr, size);
-			if (min_sleep_state == ACPI_DEVICE_SLEEP_NONE)
-				continue;
-
-			acpigen_write_package(3);
-			{
-				/* Emit the device path */
-				switch (dev->path.type) {
-				case DEVICE_PATH_PCI:
-					acpigen_emit_namestring(acpi_device_path(dev));
-					break;
-
-				case DEVICE_PATH_APIC:
-					acpigen_write_processor_namestring(cpu_index++);
-					break;
-
-				default:
-					/* Unhandled */
-					printk(BIOS_WARNING,
-						"Unhandled device path type %d\n",
-						dev->path.type);
-					acpigen_emit_namestring(NULL);
-					break;
-				}
-
-				acpigen_write_integer(LPI_ENABLED);
-				acpigen_write_package(2);
-				{
-					acpigen_write_integer(LPI_REVISION_0);
-					acpigen_write_package(2); /* no optional device info */
-					{
-						/* Assume constraints apply to all entries */
-						acpigen_write_integer(LPI_STATES_ALL);
-						/* min D-state */
-						acpigen_write_integer(min_sleep_state);
-					}
-					acpigen_write_package_end();
-				}
-				acpigen_write_package_end();
-			}
-			acpigen_write_package_end();
-		}
-		acpigen_write_package_end();
+		return;
 	}
+
+	acpigen_emit_byte(RETURN_OP);
+	acpigen_write_package(num_entries);
+
+	for (dev = all_devices; dev; dev = dev->next) {
+		const char *acpi_path;
+
+		if (!dev->enabled || dev->hidden)
+			continue;
+		min_sleep_state = get_min_sleep_state(dev, states_arr, size);
+		if (min_sleep_state == LPI_SKIP)
+			continue;
+
+		switch (dev->path.type) {
+		case DEVICE_PATH_PCI:
+			acpi_path = acpi_device_path(dev);
+			write_lpi_constraint(acpi_path, min_sleep_state);
+			if (acpi_path && has_storage_child(dev)) {
+				snprintf(path, sizeof(path), "%s.PXSX", acpi_path);
+				write_lpi_constraint(path, ACPI_DEVICE_SLEEP_D3);
+			}
+			break;
+
+		case DEVICE_PATH_APIC:
+			snprintf(path, sizeof(path), "\\_SB." CONFIG_ACPI_CPU_STRING,
+				 cpu_index++);
+			write_lpi_constraint(path, min_sleep_state);
+			break;
+
+		default:
+			/* get_min_sleep_state() only returns PCI and APIC devices */
+			break;
+		}
+	}
+	acpigen_write_package_end();
 }
 
 static void acpigen_call_ec_s0ix_hook(int state)
