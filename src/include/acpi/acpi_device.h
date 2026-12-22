@@ -597,6 +597,12 @@ void acpi_device_add_external_facing_port(struct acpi_dp *dsd);
 /* Helper function to add HotPlugSupportInD3 to _DSD in the current scope */
 void acpi_device_add_hotplug_support_in_d3(struct acpi_dp *dsd);
 
+/*
+ * Add FundamentalDeviceResetTriggeredOnD3ToD0 _DSD property, required by
+ * Windows on PCIe root ports of Modern Standby systems.
+ */
+void acpi_device_add_fundamental_reset_on_d3_to_d0(struct acpi_dp *dsd);
+
 /* Helper function to add DmaProperty to _DSD in the current scope */
 void acpi_device_add_dma_property(struct acpi_dp *dsd);
 
