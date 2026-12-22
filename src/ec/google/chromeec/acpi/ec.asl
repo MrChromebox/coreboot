@@ -14,8 +14,8 @@
 #define ACPI_NOTIFY_CROS_EC_MKBP	0x80
 #define ACPI_NOTIFY_CROS_EC_PANIC	0xB0
 /* Windows CrosEc / crosecbus: ACPI notify on GOOG0004 (CREC) */
-#define ACPI_NOTIFY_CROS_EC_S0IX_ENTER	0x01
-#define ACPI_NOTIFY_CROS_EC_S0IX_EXIT	0x02
+#define ACPI_NOTIFY_CROS_EC_S0IX_ENTER	0x81
+#define ACPI_NOTIFY_CROS_EC_S0IX_EXIT	0x82
 
 // DPTF charger participant device
 #ifdef DPTF_ENABLE_CHARGER
