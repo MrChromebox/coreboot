@@ -370,6 +370,14 @@ enum cb_err intel_gma_init_igd_opregion(void)
 	// Supported mailboxes
 	opregion->header.mailboxes = IGD_MAILBOXES;
 
+	/*
+	 * Tell Windows this is a Modern Standby platform. Required for
+	 * ConnectedStandbyPlatform; applies to every SoC that publishes an LPIT.
+	 */
+	if (CONFIG(SOC_INTEL_COMMON_BLOCK_ACPI_LPIT))
+		opregion->header.pcon = PCON_CONNECTED_STANDBY_VALID |
+			PCON_EXTERNAL_GFX_FIELD_VALID;
+
 	// TODO Initialize Mailbox 1
 	opregion->mailbox1.clid = 1;
 

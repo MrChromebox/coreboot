@@ -43,6 +43,13 @@ typedef struct {
 
 #define IGD_MAILBOXES	(IGD_MBOX1 | IGD_MBOX3 | IGD_MBOX4 | IGD_MBOX5)
 
+/*
+ * PCON platform capabilities. Bit 0 clear means a connected-standby
+ * platform; that bit is left clear. Bit 7 clear means no external gfx.
+ */
+#define PCON_CONNECTED_STANDBY_VALID	(1 << 1)
+#define PCON_EXTERNAL_GFX_FIELD_VALID	(1 << 8)
+
 #define SBIOS_VERSION_SIZE 32
 
 /* mailbox 1: public ACPI methods */
