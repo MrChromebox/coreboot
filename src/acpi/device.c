@@ -29,6 +29,10 @@
 #define ACPI_DSD_HOTPLUG_IN_D3_UUID "6211E2C0-58A3-4AF3-90E1-927A4E0C55A4"
 #define ACPI_DSD_HOTPLUG_IN_D3_NAME "HotPlugSupportInD3"
 
+/* ID for the FundamentalDeviceResetTriggeredOnD3ToD0 _DSD */
+#define ACPI_DSD_FUNDAMENTAL_RESET_D3_TO_D0_UUID "FDF06FAD-F744-4451-BB64-ECD792215B10"
+#define ACPI_DSD_FUNDAMENTAL_RESET_D3_TO_D0_NAME "FundamentalDeviceResetTriggeredOnD3ToD0"
+
 /* ID for the DmaProperty _DSD */
 #define ACPI_DSD_DMA_PROPERTY_UUID "70D24161-6DD5-4C9E-8070-705531292865"
 #define ACPI_DSD_DMA_PROPERTY_NAME "DmaProperty"
@@ -1263,6 +1267,15 @@ void acpi_device_add_hotplug_support_in_d3(struct acpi_dp *dsd)
 	acpi_device_add_integer_property_with_uuid(dsd,
 						ACPI_DSD_HOTPLUG_IN_D3_UUID,
 						ACPI_DSD_HOTPLUG_IN_D3_NAME,
+						1);
+}
+
+/* _DSD with FundamentalDeviceResetTriggeredOnD3ToD0 */
+void acpi_device_add_fundamental_reset_on_d3_to_d0(struct acpi_dp *dsd)
+{
+	acpi_device_add_integer_property_with_uuid(dsd,
+						ACPI_DSD_FUNDAMENTAL_RESET_D3_TO_D0_UUID,
+						ACPI_DSD_FUNDAMENTAL_RESET_D3_TO_D0_NAME,
 						1);
 }
 

@@ -694,6 +694,8 @@ static void pcie_rtd3_acpi_fill_ssdt(const struct device *dev)
 	/* Indicate to the OS that device supports hotplug in D3. */
 	dsd = acpi_dp_new_table("_DSD");
 	acpi_device_add_hotplug_support_in_d3(dsd);
+	/* Required on Modern Standby systems for Windows to D3 the port. */
+	acpi_device_add_fundamental_reset_on_d3_to_d0(dsd);
 
 	/* Indicate to the OS if the device provides an External facing port. */
 	if (config->add_acpi_external_facing_port)
