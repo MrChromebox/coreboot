@@ -12,6 +12,7 @@
 #include <intelblocks/pmc.h>
 #include <intelblocks/pmc_ipc.h>
 #include <intelblocks/pcie_rp.h>
+#include <soc/gpe.h>
 #include <soc/iomap.h>
 #include "chip.h"
 
@@ -721,6 +722,8 @@ static void pcie_rtd3_acpi_fill_ssdt(const struct device *dev)
 			acpigen_write_name_integer("_S0W", ACPI_DEVICE_SLEEP_D3_HOT);
 
 		acpi_device_add_storage_d3_enable(NULL);
+		/* PCIe PME wake. GPE0_PCI_EXP is 0x69 on current Intel PCHs. */
+		acpigen_write_PRW(GPE0_PCI_EXP, 4);
 
 		acpigen_pop_len(); /* Device */
 
