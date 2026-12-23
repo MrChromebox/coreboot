@@ -916,6 +916,198 @@ void pciexp_dev_read_resources(struct device *dev)
 	compact_resources(dev);
 }
 
+/*
+ * ARI Capable Hierarchy lives on the lowest-numbered PF. Offset and stride
+ * for every PF of the device follow that bit.
+ */
+static struct device *pciexp_sriov_ari_dev(struct device *dev)
+{
+	struct device *pf0;
+
+	if (!dev->upstream)
+		return dev;
+
+	pf0 = (struct device *)pcidev_path_behind(dev->upstream,
+			PCI_DEVFN(PCI_SLOT(dev->path.pci.devfn), 0));
+	if (pf0 && is_pci(pf0) && pf0->enabled &&
+	    pciexp_find_extended_cap(pf0, PCIE_EXT_CAP_SRIOV_ID, 0))
+		return pf0;
+
+	return dev;
+}
+
+static bool pciexp_sriov_has_ari(struct device *dev)
+{
+	struct device *ari_dev = pciexp_sriov_ari_dev(dev);
+
+	if (pciexp_find_extended_cap(dev, PCIE_EXT_CAP_ARI_ID, 0))
+		return true;
+
+	return ari_dev != dev &&
+	       pciexp_find_extended_cap(ari_dev, PCIE_EXT_CAP_ARI_ID, 0);
+}
+
+/*
+ * First VF Offset and VF Stride are unused while NumVFs is 0, and they may
+ * change with NumVFs or ARI Capable Hierarchy. Program those fields, read
+ * the routing, then restore NumVFs to 0 and the original ARI bit. VF Enable
+ * stays clear, so the VFs do not appear on the bus.
+ */
+bool pciexp_sriov_read_routing(struct device *dev, uint16_t numvfs,
+			       uint16_t *first_vf, uint16_t *vf_stride)
+{
+	struct device *ari_dev;
+	unsigned int sriovpos, ari_sriovpos;
+	uint16_t ctrl, ari_ctrl, old_numvfs;
+	bool set_ari;
+
+	if (!numvfs || !first_vf || !vf_stride)
+		return false;
+
+	sriovpos = pciexp_find_extended_cap(dev, PCIE_EXT_CAP_SRIOV_ID, 0);
+	if (!sriovpos)
+		return false;
+
+	ctrl = pci_read_config16(dev, sriovpos + PCIE_EXT_CAP_SRIOV_CTRL);
+	if (ctrl & PCIE_EXT_CAP_SRIOV_CTRL_VFE) {
+		printk(BIOS_ERR, "%s: SR-IOV VFs already enabled\n", dev_path(dev));
+		return false;
+	}
+
+	ari_dev = pciexp_sriov_ari_dev(dev);
+	ari_sriovpos = pciexp_find_extended_cap(ari_dev, PCIE_EXT_CAP_SRIOV_ID, 0);
+	if (!ari_sriovpos)
+		return false;
+
+	ari_ctrl = pci_read_config16(ari_dev, ari_sriovpos + PCIE_EXT_CAP_SRIOV_CTRL);
+	if (ari_ctrl & PCIE_EXT_CAP_SRIOV_CTRL_VFE) {
+		printk(BIOS_ERR, "%s: SR-IOV VFs already enabled\n",
+		       dev_path(ari_dev));
+		return false;
+	}
+
+	set_ari = pciexp_sriov_has_ari(dev);
+	if (set_ari && !(ari_ctrl & PCIE_EXT_CAP_SRIOV_CTRL_ARI))
+		pci_write_config16(ari_dev, ari_sriovpos + PCIE_EXT_CAP_SRIOV_CTRL,
+				   ari_ctrl | PCIE_EXT_CAP_SRIOV_CTRL_ARI);
+
+	old_numvfs = pci_read_config16(dev, sriovpos + PCIE_EXT_CAP_SRIOV_NUM_VFS);
+	pci_write_config16(dev, sriovpos + PCIE_EXT_CAP_SRIOV_NUM_VFS, numvfs);
+	*first_vf = pci_read_config16(dev, sriovpos + PCIE_EXT_CAP_SRIOV_FIRST_VF);
+	*vf_stride = pci_read_config16(dev, sriovpos + PCIE_EXT_CAP_SRIOV_VF_STRIDE);
+	pci_write_config16(dev, sriovpos + PCIE_EXT_CAP_SRIOV_NUM_VFS, old_numvfs);
+
+	if (set_ari && !(ari_ctrl & PCIE_EXT_CAP_SRIOV_CTRL_ARI))
+		pci_write_config16(ari_dev, ari_sriovpos + PCIE_EXT_CAP_SRIOV_CTRL,
+				   ari_ctrl);
+
+	if (*first_vf == 0) {
+		printk(BIOS_ERR, "%s: SR-IOV First VF Offset is 0 with NumVFs %u\n",
+		       dev_path(dev), numvfs);
+		return false;
+	}
+	if (numvfs > 1 && *vf_stride == 0) {
+		printk(BIOS_ERR, "%s: SR-IOV VF Stride is 0 with NumVFs %u\n",
+		       dev_path(dev), numvfs);
+		return false;
+	}
+
+	return true;
+}
+
+/*
+ * Walk NumVFs 1 through TotalVFs. First VF Offset and VF Stride can change
+ * with NumVFs, so the highest VF bus may not be the TotalVFs last RID.
+ * *vf_bus_end is the highest VF bus from the successful prefix, or the PF
+ * bus if no step succeeded. Return true only when every NumVFs step succeeds.
+ */
+bool pciexp_sriov_walk_vf_buses(struct device *dev, uint16_t total_vfs,
+				uint16_t *vf_bus_end)
+{
+	uint16_t first_vf, vf_stride, last_bus;
+	uint32_t last_rid;
+	unsigned int numvfs;
+
+	if (!vf_bus_end)
+		return false;
+
+	last_bus = dev->upstream ? dev->upstream->secondary : 0;
+	*vf_bus_end = last_bus;
+	if (!dev->upstream || !total_vfs)
+		return false;
+
+	for (numvfs = 1; numvfs <= total_vfs; numvfs++) {
+		if (!pciexp_sriov_read_routing(dev, numvfs, &first_vf, &vf_stride))
+			break;
+
+		last_rid = ((uint32_t)dev->upstream->secondary << 8) +
+			   dev->path.pci.devfn + first_vf +
+			   ((uint32_t)(numvfs - 1) * vf_stride);
+		if (last_rid > UINT16_MAX) {
+			printk(BIOS_ERR,
+			       "%s: SR-IOV VF RID 0x%x overflows with NumVFs %u\n",
+			       dev_path(dev), last_rid, numvfs);
+			break;
+		}
+
+		if ((last_rid >> 8) > last_bus)
+			last_bus = last_rid >> 8;
+	}
+
+	*vf_bus_end = last_bus;
+	return numvfs > total_vfs;
+}
+
+/*
+ * Reserve the bus numbers that SR-IOV virtual functions will occupy.
+ * Call this after probing the bus and before scanning child bridges.
+ * VFs stay disabled; the OS enables them later and needs those buses
+ * to remain unused by other bridges. If a later NumVFs step fails,
+ * keep the VF buses already computed.
+ */
+void pciexp_reserve_sriov_buses(struct bus *bus)
+{
+	struct device *dev;
+
+	for (dev = bus->children; dev; dev = dev->sibling) {
+		unsigned int sriovpos;
+		uint16_t total_vfs, last_bus, max_subordinate;
+
+		if (!is_pci(dev) || !dev->enabled)
+			continue;
+
+		if (!pci_find_capability(dev, PCI_CAP_ID_PCIE))
+			continue;
+
+		sriovpos = pciexp_find_extended_cap(dev, PCIE_EXT_CAP_SRIOV_ID, 0);
+		if (!sriovpos)
+			continue;
+
+		total_vfs = pci_read_config16(dev, sriovpos + PCIE_EXT_CAP_SRIOV_TOTAL_VFS);
+		if (total_vfs == 0)
+			continue;
+
+		pciexp_sriov_walk_vf_buses(dev, total_vfs, &last_bus);
+		if (last_bus <= bus->secondary)
+			continue;
+
+		max_subordinate = bus->max_subordinate ? bus->max_subordinate
+			: (PCI_BUSES_PER_SEGMENT_GROUP - 1);
+		if (last_bus > max_subordinate) {
+			printk(BIOS_ERR,
+			       "%s: SR-IOV VF bus %u exceeds max subordinate %u\n",
+			       dev_path(dev), last_bus, max_subordinate);
+			last_bus = max_subordinate;
+		}
+
+		if (last_bus > bus->subordinate) {
+			printk(BIOS_DEBUG, "%s: reserving VF buses %u-%u\n",
+			       dev_path(dev), bus->subordinate + 1, last_bus);
+			bus->subordinate = last_bus;
+		}
+	}
+}
+
 void pciexp_scan_bus(struct bus *bus, unsigned int min_devfn,
 			     unsigned int max_devfn)
 {

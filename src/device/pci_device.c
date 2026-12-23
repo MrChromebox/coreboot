@@ -1457,6 +1457,15 @@ void pci_scan_bus(struct bus *bus, unsigned int min_devfn,
 	if (once)
 		printk(BIOS_WARNING, "PCI: Check your devicetree.cb.\n");
 
+#if CONFIG(PCIEXP_PLUGIN_SUPPORT)
+	/*
+	 * Reserve VF bus numbers before scanning child bridges so those
+	 * bridges start after the VF range. VFs stay disabled; the OS
+	 * enables them later.
+	 */
+	pciexp_reserve_sriov_buses(bus);
+#endif
+
 	/*
 	 * For all children that implement scan_bus() (i.e. bridges)
 	 * scan the bus behind that child.

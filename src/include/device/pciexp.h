@@ -23,6 +23,11 @@ enum aspm_type {
 #define PCIE_LTR_MAX_SNOOP_LATENCY_3146US 0x1003
 
 void pciexp_dev_read_resources(struct device *dev);
+void pciexp_reserve_sriov_buses(struct bus *bus);
+bool pciexp_sriov_read_routing(struct device *dev, uint16_t numvfs,
+			       uint16_t *first_vf, uint16_t *vf_stride);
+bool pciexp_sriov_walk_vf_buses(struct device *dev, uint16_t total_vfs,
+				uint16_t *vf_bus_end);
 
 void pciexp_scan_bus(struct bus *bus, unsigned int min_devfn,
 			     unsigned int max_devfn);

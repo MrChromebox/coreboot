@@ -476,6 +476,7 @@
 /* Extended Capability lists*/
 #define PCIE_EXT_CAP_OFFSET		0x100
 #define  PCIE_EXT_CAP_AER_ID		 0x0001
+#define  PCIE_EXT_CAP_ARI_ID		 0x000E
 #define  PCIE_EXT_CAP_ID_ATS		 0x000F
 #define  PCIE_EXT_CAP_L1SS_ID		 0x001E
 #define  PCIE_EXT_CAP_LTR_ID		 0x0018
@@ -586,7 +587,13 @@
  * Single Root IO Virtualization
  * Section 9.3 of PCI Express Base Specification Revision 6.2.
  */
+#define PCIE_EXT_CAP_SRIOV_CTRL		0x08
+#define  PCIE_EXT_CAP_SRIOV_CTRL_VFE	0x0001	/* VF Enable */
+#define  PCIE_EXT_CAP_SRIOV_CTRL_ARI	0x0010	/* ARI Capable Hierarchy */
 #define PCIE_EXT_CAP_SRIOV_TOTAL_VFS	0x0e
+#define PCIE_EXT_CAP_SRIOV_NUM_VFS	0x10
+#define PCIE_EXT_CAP_SRIOV_FIRST_VF	0x14
+#define PCIE_EXT_CAP_SRIOV_VF_STRIDE	0x16
 #define PCIE_EXT_CAP_SRIOV_SUPPORTED_PAGE_SIZE	0x1c
 #define PCIE_EXT_CAP_SRIOV_SYSTEM_PAGE_SIZE	0x20
 #define PCIE_EXT_CAP_SRIOV_VF_BAR0	0x24
