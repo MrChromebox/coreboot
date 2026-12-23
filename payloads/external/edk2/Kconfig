@@ -50,6 +50,7 @@ choice
 
 config EDK2_REPO_MRCHROMEBOX
 	bool "MrChromebox' edk2 fork"
+	select PAYLOAD_PCI_RESOURCE_HANDOFF if PCI
 	help
 	  Select this option to build using MrChromebox's custom edk2 fork,
 	  which incorporates fixes/improvements from System 76's and 9elements' trees.
