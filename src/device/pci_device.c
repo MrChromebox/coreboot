@@ -1464,6 +1464,11 @@ void pci_scan_bus(struct bus *bus, unsigned int min_devfn,
 
 	scan_bridges(bus);
 
+#if CONFIG(PCIEXP_PLUGIN_SUPPORT)
+	/* Keep VF bus numbers unused so the OS can enable SR-IOV later. */
+	pciexp_reserve_sriov_buses(bus);
+#endif
+
 	/*
 	 * We've scanned the bus and so we know all about what's on the other
 	 * side of any bridges that may be on this bus plus any devices.

@@ -916,6 +916,58 @@ void pciexp_dev_read_resources(struct device *dev)
 	compact_resources(dev);
 }
 
+/*
+ * Reserve the bus numbers that SR-IOV virtual functions will occupy.
+ * VFs stay disabled; the OS enables them later and needs those buses
+ * to remain unused by other bridges.
+ */
+void pciexp_reserve_sriov_buses(struct bus *bus)
+{
+	struct device *dev;
+
+	for (dev = bus->children; dev; dev = dev->sibling) {
+		unsigned int sriovpos;
+		uint16_t total_vfs, first_vf, vf_stride;
+		uint32_t last_rid;
+		uint16_t last_bus;
+
+		if (!is_pci(dev) || !dev->enabled)
+			continue;
+
+		if (!pci_find_capability(dev, PCI_CAP_ID_PCIE))
+			continue;
+
+		sriovpos = pciexp_find_extended_cap(dev, PCIE_EXT_CAP_SRIOV_ID, 0);
+		if (!sriovpos)
+			continue;
+
+		total_vfs = pci_read_config16(dev, sriovpos + PCIE_EXT_CAP_SRIOV_TOTAL_VFS);
+		if (total_vfs == 0)
+			continue;
+
+		first_vf = pci_read_config16(dev, sriovpos + PCIE_EXT_CAP_SRIOV_FIRST_VF);
+		vf_stride = pci_read_config16(dev, sriovpos + PCIE_EXT_CAP_SRIOV_VF_STRIDE);
+		if (vf_stride == 0)
+			vf_stride = 1;
+
+		last_rid = ((uint32_t)bus->secondary << 8) + dev->path.pci.devfn +
+			   first_vf + ((uint32_t)(total_vfs - 1) * vf_stride);
+		last_bus = last_rid >> 8;
+		if (last_bus > bus->max_subordinate) {
+			printk(BIOS_ERR,
+			       "%s: SR-IOV VF bus %u exceeds max subordinate %u\n",
+			       dev_path(dev), last_bus, bus->max_subordinate);
+			last_bus = bus->max_subordinate;
+		}
+
+		if (last_bus > bus->subordinate) {
+			printk(BIOS_DEBUG, "%s: reserving VF buses %u-%u\n",
+			       dev_path(dev), bus->subordinate + 1, last_bus);
+			bus->subordinate = last_bus;
+		}
+	}
+}
+
 void pciexp_scan_bus(struct bus *bus, unsigned int min_devfn,
 			     unsigned int max_devfn)
 {
