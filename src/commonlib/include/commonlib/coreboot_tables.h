@@ -95,6 +95,7 @@ enum {
 	LB_TAG_SDHCI_NONPCI		= 0x004a,
 	LB_TAG_BOOT_REASON		= 0x004b,
 	LB_TAG_TPM_FIFO			= 0x004c,
+	LB_TAG_PCI_RESOURCE_HANDOFF	= 0x004d,
 	/* The following options are CMOS-related */
 	LB_TAG_CMOS_OPTION_TABLE	= 0x00c8,
 	LB_TAG_OPTION			= 0x00c9,
@@ -660,6 +661,99 @@ struct lb_tpm_fifo {
 	};
 };
 
+/*
+ * PCI resource handoff. 0x004c remains the FIFO TPM record.
+ * 0x004d publishes assigned roots, functions, BARs, and VF ranges.
+ * A missing record means a legacy producer. Duplicate records are invalid.
+ */
+#define LB_PCI_RESOURCE_HANDOFF_REVISION	1
+#define LB_PCI_HANDOFF_MAX_BARS		6
+
+#define LB_PCI_BAR_IO		(1u << 0)
+#define LB_PCI_BAR_MEM64	(1u << 1)
+#define LB_PCI_BAR_PREFETCH	(1u << 2)
+#define LB_PCI_BAR_IMPLEMENTED	(1u << 3)
+
+struct lb_pci_bar {
+	lb_uint64_t base;
+	lb_uint64_t size;
+	uint32_t flags;
+	uint32_t reserved;
+};
+
+/*
+ * mem_* and pmem_* are the two MMIO windows a payload host bridge can
+ * claim. When ecam_size is nonzero, mem_* holds ranges below ECAM and
+ * pmem_* holds ranges above ECAM, including non-prefetchable BARs.
+ * Prefetch is recorded on each BAR with LB_PCI_BAR_PREFETCH. When
+ * ecam_size is zero, mem_* is non-prefetchable and pmem_* is
+ * prefetchable.
+ */
+struct lb_pci_root {
+	uint16_t segment;
+	uint8_t bus_start;
+	uint8_t bus_end;
+	uint32_t reserved;
+	lb_uint64_t ecam_base;
+	lb_uint64_t ecam_size;
+	lb_uint64_t io_base;
+	lb_uint64_t io_size;
+	lb_uint64_t mem_base;
+	lb_uint64_t mem_size;
+	lb_uint64_t mem64_base;
+	lb_uint64_t mem64_size;
+	lb_uint64_t pmem_base;
+	lb_uint64_t pmem_size;
+	lb_uint64_t pmem64_base;
+	lb_uint64_t pmem64_size;
+};
+
+struct lb_pci_function {
+	uint16_t segment;
+	uint8_t bus;
+	uint8_t devfn;
+	uint16_t vendor;
+	uint16_t device;
+	uint8_t header_type;
+	uint8_t primary;
+	uint8_t secondary;
+	uint8_t subordinate;
+	struct lb_pci_bar bar[LB_PCI_HANDOFF_MAX_BARS];
+	struct lb_pci_bar rom;
+	lb_uint64_t io_base;
+	lb_uint64_t io_limit;
+	lb_uint64_t mem_base;
+	lb_uint64_t mem_limit;
+	lb_uint64_t pmem_base;
+	lb_uint64_t pmem_limit;
+	uint16_t sriov_cap;
+	uint16_t total_vfs;
+	uint16_t first_vf_offset;
+	uint16_t vf_stride;
+	uint8_t vf_bus_start;
+	uint8_t vf_bus_end;
+	uint16_t reserved2;
+	/* vf_bar.size is TotalVFs times the per-VF BAR size. */
+	struct lb_pci_bar vf_bar[LB_PCI_HANDOFF_MAX_BARS];
+};
+
+struct lb_pci_resource_handoff {
+	uint32_t tag;
+	uint32_t size;
+	uint32_t revision;
+	uint32_t root_count;
+	uint32_t function_count;
+	uint32_t reserved;
+	/* struct lb_pci_root roots[root_count]; */
+	/* struct lb_pci_function functions[function_count]; */
+};
+
+_Static_assert(_Alignof(struct lb_pci_bar) == 4,
+	       "lb_uint64_t alignment doesn't work as expected for struct lb_pci_bar!");
+_Static_assert(_Alignof(struct lb_pci_root) == 4,
+	       "lb_uint64_t alignment doesn't work as expected for struct lb_pci_root!");
+_Static_assert(_Alignof(struct lb_pci_function) == 4,
+	       "lb_uint64_t alignment doesn't work as expected for struct lb_pci_function!");
 
 /*
  * Handoff the ACPI RSDP
