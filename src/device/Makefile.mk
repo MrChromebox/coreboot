@@ -28,6 +28,7 @@ postcar-y += pci_early.c
 
 ramstage-y += pci_class.c
 ramstage-y += pci_device.c
+ramstage-$(CONFIG_PAYLOAD_PCI_RESOURCE_HANDOFF) += pci_resource_handoff.c
 ramstage-y += pci_rom.c
 
 bootblock-y += pci_ops.c

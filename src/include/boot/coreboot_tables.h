@@ -50,6 +50,11 @@ const struct lb_framebuffer *get_lb_framebuffer(void);
 /* Allow arch to add records. */
 void lb_arch_add_records(struct lb_header *header);
 
+/* Publish the assigned PCI resource table when the payload option is on. */
+void lb_pci_resource_handoff(struct lb_header *header);
+/* Bytes needed for that record, or 0 when it will not be published. */
+size_t lb_pci_resource_handoff_size(void);
+
 /*
  * Function to retrieve MAC address(es) from the VPD and store them in the
  * coreboot table.
