@@ -32,9 +32,9 @@ EOF
 }
 
 # standard payload
-build_one rwl_payload.fd "-DPS2_MOUSE_ENABLE=FALSE"
+build_one rwl_payload.fd ""
 # CML-specific payload with CPU timer library enabled
-build_one rwl_payload_cml.fd "-DPS2_MOUSE_ENABLE=FALSE -DCPU_TIMER_LIB_ENABLE=TRUE"
+build_one rwl_payload_cml.fd "-DCPU_TIMER_LIB_ENABLE=TRUE"
 # StoneyRidge-specific payload with LVGL renderer disabled
-build_one rwl_payload_str.fd "-DPS2_MOUSE_ENABLE=FALSE" \
+build_one rwl_payload_str.fd "" \
 	"# CONFIG_EDK2_USE_LVGL_RENDERER is not set"
