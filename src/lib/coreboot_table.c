@@ -604,6 +604,9 @@ static uintptr_t write_coreboot_table(uintptr_t rom_table_end)
 	if (CONFIG(PCI))
 		lb_pcie(head);
 
+	if (CONFIG(PAYLOAD_PCI_RESOURCE_HANDOFF))
+		lb_pci_resource_handoff(head);
+
 	/* Record our various random string information */
 	lb_strings(head);
 	if (CONFIG(PLATFORM_USES_FSP2_0))
@@ -682,7 +685,15 @@ void *write_tables(void)
 	uintptr_t cbtable_start;
 	uintptr_t cbtable_end;
 	size_t cbtable_size;
-	const size_t max_table_size = COREBOOT_TABLE_SIZE;
+	size_t max_table_size = COREBOOT_TABLE_SIZE;
+
+	/*
+	 * The PCI assignment record grows with the enumerated function
+	 * count. Reserve that record in addition to COREBOOT_TABLE_SIZE
+	 * so a large inventory still fits.
+	 */
+	if (CONFIG(PAYLOAD_PCI_RESOURCE_HANDOFF))
+		max_table_size += lb_pci_resource_handoff_size();
 
 	cbtable_start = (uintptr_t)cbmem_add(CBMEM_ID_CBTABLE, max_table_size);
 

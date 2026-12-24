@@ -58,6 +58,16 @@ endchoice
 
 source "payloads/external/*/Kconfig"
 
+config PAYLOAD_PCI_RESOURCE_HANDOFF
+	bool "Publish PCI resource assignments"
+	default n
+	depends on PCI
+	help
+	  Assign PCI resources in ramstage and publish table in cbmem
+	  with roots, functions, BARs, bridge windows, ROM BARs, and
+	  SR-IOV VF ranges. A payload that understands the table can
+	  adopt those assignments without probing BARs.
+
 config PAYLOAD_FILE
 	string "Payload path and filename"
 	depends on PAYLOAD_ELF || PAYLOAD_FIT || PAYLOAD_FLAT_BINARY
