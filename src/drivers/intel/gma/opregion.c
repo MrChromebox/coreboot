@@ -94,11 +94,15 @@ static void intel_gma_opregion_register(uintptr_t opregion)
 /* Restore ASLS register on S3 resume and prepare SWSCI. */
 static enum cb_err intel_gma_restore_opregion(void)
 {
-	const igd_opregion_t *const opregion = cbmem_find(CBMEM_ID_IGD_OPREGION);
+	igd_opregion_t *opregion = cbmem_find(CBMEM_ID_IGD_OPREGION);
 	if (!opregion) {
 		printk(BIOS_ERR, "GMA: Failed to find IGD OpRegion.\n");
 		return CB_ERR;
 	}
+
+	/* Lid-close S3 leaves CLID at 0; force the panel open for resume. */
+	opregion->mailbox1.clid = 1;
+
 	/* Write ASLS PCI register and prepare SWSCI register. */
 	intel_gma_opregion_register((uintptr_t)opregion);
 	return CB_SUCCESS;
