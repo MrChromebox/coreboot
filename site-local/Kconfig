@@ -51,7 +51,7 @@ config PCIEXP_HOTPLUG_IO
 # edk2 payload options
 
 config EDK2_TAG_OR_REV
-	default "origin/uefipayload_2611" if EDK2_REPO_MRCHROMEBOX
+	default "86bf6efd10d4e7ef310b7704129e63f984008c3b" if EDK2_REPO_MRCHROMEBOX
 
 config EDK2_BOOT_MANAGER_ESCAPE
 	default y
