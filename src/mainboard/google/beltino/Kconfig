@@ -81,10 +81,6 @@ config ENABLE_DDR_2X_REFRESH
 config PCIEXP_AER
 	def_bool n
 
-config EDK2_BOOT_TIMEOUT
-	int
-	default 5
-
 config INTEL_OC_MAILBOX_ENABLE_UNDERVOLTING
 	default y
 

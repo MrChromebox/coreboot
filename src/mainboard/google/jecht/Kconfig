@@ -67,10 +67,6 @@ config SYSTEM_SMBIOS_MANUFACTURER
 config PCIEXP_AER
 	def_bool n
 
-config EDK2_BOOT_TIMEOUT
-	int
-	default 5
-
 config INTEL_OC_MAILBOX_ENABLE_UNDERVOLTING
 	default y
 

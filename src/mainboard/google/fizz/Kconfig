@@ -112,8 +112,4 @@ config CBFS_SIZE
 config USE_PM_ACPI_TIMER
 	default n
 
-config EDK2_BOOT_TIMEOUT
-	int
-	default 5
-
 endif # BOARD_GOOGLE_BASEBOARD_FIZZ

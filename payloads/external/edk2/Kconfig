@@ -197,7 +197,8 @@ config EDK2_BOOT_MANAGER_ESCAPE
 
 config EDK2_BOOT_TIMEOUT
 	int "Set the timeout for boot menu prompt"
-	default 2
+	default 2 if SYSTEM_TYPE_LAPTOP || SYSTEM_TYPE_CONVERTIBLE
+	default 5
 	help
 	  The length of time in seconds for which the boot splash/menu prompt will be displayed.
 	  For boards with an internal display, the default value of 2s is generally sufficient.
