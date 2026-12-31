@@ -182,7 +182,7 @@ Device (BATX)
 		//
 		// OEM Information - Manufacturer Name
 		//
-		PBIF[12] = ToString (Concatenate(SBMN, 0x00))
+		PBIF[12] = ToString (SBMN, 16)
 
 		//
 		// Information ID 6 -
@@ -193,7 +193,7 @@ Device (BATX)
 		//
 		// Model Number - Device Name
 		//
-		PBIF[9] = ToString (Concatenate(SBDN, 0x00))
+		PBIF[9] = ToString (SBDN, 16)
 
 		Return (PBIF)
 	}
