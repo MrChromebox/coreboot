@@ -1138,6 +1138,20 @@ else
 FMAP_SMMSTORE_ENTRY :=
 endif
 
+# These two take the place of SMMSTORE, and have its default size together
+ifeq ($(CONFIG_OPENBIOS_FLASH_REGIONS),y)
+FMAP_OPENBIOS_NVRAM_BASE := $(call int-align, $(FMAP_CURRENT_BASE), 0x10000)
+FMAP_OPENBIOS_NVRAM_SIZE := 0x20000
+FMAP_OPENBIOS_NVRAM_ENTRY := OPENBIOS_NVRAM@$(call _tohex,$(FMAP_OPENBIOS_NVRAM_BASE)) $(call _tohex,$(FMAP_OPENBIOS_NVRAM_SIZE))
+FMAP_OPENBIOS_EFIVARS_BASE := $(call int-add, $(FMAP_OPENBIOS_NVRAM_BASE) $(FMAP_OPENBIOS_NVRAM_SIZE))
+FMAP_OPENBIOS_EFIVARS_SIZE := 0x60000
+FMAP_OPENBIOS_EFIVARS_ENTRY := OPENBIOS_EFIVARS@$(call _tohex,$(FMAP_OPENBIOS_EFIVARS_BASE)) $(call _tohex,$(FMAP_OPENBIOS_EFIVARS_SIZE))
+FMAP_CURRENT_BASE := $(call int-add, $(FMAP_OPENBIOS_EFIVARS_BASE) $(FMAP_OPENBIOS_EFIVARS_SIZE))
+else
+FMAP_OPENBIOS_NVRAM_ENTRY :=
+FMAP_OPENBIOS_EFIVARS_ENTRY :=
+endif
+
 ifeq ($(CONFIG_SPD_CACHE_IN_FMAP),y)
 FMAP_SPD_CACHE_BASE := $(call int-align, $(FMAP_CURRENT_BASE), 0x4000)
 # SPD data for every DIMM followed by a 16-bit CRC
@@ -1242,6 +1256,8 @@ define FMAP_EMIT_X86_BIOS
 	printf '\tBIOS@0x%x 0x%x {\n' $(FMAP_BIOS_BASE) $(FMAP_BIOS_SIZE); \
 	$(if $(strip $(FMAP_MRC_CACHE_ENTRY)),printf '\t\t%s\n' '$(FMAP_MRC_CACHE_ENTRY)';) \
 	$(if $(strip $(FMAP_SMMSTORE_ENTRY)),printf '\t\t%s\n' '$(FMAP_SMMSTORE_ENTRY)';) \
+	$(if $(strip $(FMAP_OPENBIOS_NVRAM_ENTRY)),printf '\t\t%s\n' '$(FMAP_OPENBIOS_NVRAM_ENTRY)';) \
+	$(if $(strip $(FMAP_OPENBIOS_EFIVARS_ENTRY)),printf '\t\t%s\n' '$(FMAP_OPENBIOS_EFIVARS_ENTRY)';) \
 	$(if $(strip $(FMAP_SPD_CACHE_ENTRY)),printf '\t\t%s\n' '$(FMAP_SPD_CACHE_ENTRY)';) \
 	$(if $(strip $(FMAP_VPD_ENTRY)),printf '\t\t%s\n' '$(FMAP_VPD_ENTRY)';) \
 	$(if $(strip $(FMAP_CONSOLE_ENTRY)),printf '\t\t%s\n' '$(FMAP_CONSOLE_ENTRY)';) \

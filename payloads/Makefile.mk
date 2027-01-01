@@ -31,6 +31,7 @@ payloads/external/skiboot \
 payloads/external/leanefi \
 payloads/external/coreDOOM \
 payloads/external/CrabEFI \
+payloads/external/OpenBIOS \
 
 force-payload:
 
