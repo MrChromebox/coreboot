@@ -30,4 +30,19 @@ config OPENBIOS_FCODE_UTILS_TAG_OR_REV
 	string "Commit or tag of fcode-utils"
 	default "v1.2.1"
 
+config OPENBIOS_FLASH_REGIONS
+	bool "Keep settings and UEFI variables in the boot flash"
+	depends on BOOT_DEVICE_SUPPORTS_WRITES && !SMMSTORE
+	default y
+	help
+	  Add the regions OPENBIOS_NVRAM and OPENBIOS_EFIVARS to the flash map.
+	  They take the place and the size that SMMSTORE has in an image with
+	  edk2, so that all other regions stay where they are. Boards that have
+	  a flash map file of their own need the regions in that file.
+
+	  OpenBIOS has a driver of its own for the flash controllers of most
+	  Intel chipsets, but not for the ones of AMD, Bay Trail, Braswell,
+	  Apollo Lake, Gemini Lake and Panther Lake. Settings are lost at a
+	  reset there.
+
 endif
