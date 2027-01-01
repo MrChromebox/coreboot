@@ -1,0 +1,33 @@
+## SPDX-License-Identifier: GPL-2.0-only
+
+if PAYLOAD_OPENBIOS
+
+config PAYLOAD_FILE
+	string "OpenBIOS binary"
+	default "payloads/external/OpenBIOS/build/openbios-amd64.elf"
+	help
+	  The path and filename of the OpenBIOS ELF file. If this is changed,
+	  the given file is used and OpenBIOS is not built.
+
+config OPENBIOS_REPOSITORY
+	string "URL to git repository for OpenBIOS"
+	default "https://github.com/reinauer/openbios"
+
+config OPENBIOS_TAG_OR_REV
+	string "Insert a commit's SHA-1 or a branch name"
+	default "2741dee638cacf38d7374ee8a26eb2a212af6da4"
+	help
+	  The commit to build. For a branch, use "origin/<branch>", for
+	  example "origin/forthify".
+
+config OPENBIOS_FCODE_UTILS_REPOSITORY
+	string "URL to git repository for fcode-utils"
+	default "https://github.com/openbios/fcode-utils"
+	help
+	  OpenBIOS needs the tokenizer toke from this repository to build.
+
+config OPENBIOS_FCODE_UTILS_TAG_OR_REV
+	string "Commit or tag of fcode-utils"
+	default "v1.2.1"
+
+endif

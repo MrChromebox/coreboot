@@ -6,6 +6,9 @@ GRUB2/grub2/
 iPXE/ipxe/
 LinuxBoot/linuxboot/
 Memtest86Plus/memtest86plus_v*/
+OpenBIOS/build/
+OpenBIOS/fcode-utils/
+OpenBIOS/openbios/
 SeaBIOS/seabios/
 skiboot/build
 skiboot/skiboot

@@ -43,6 +43,13 @@ SeaBIOS is loaded through the [SELF] boot mechanism.
 cross-platform firmware development environment for the UEFI and UEFI
 Platform Initialization (PI) specifications.
 
+## OpenBIOS
+
+[OpenBIOS](https://github.com/openbios/openbios) is an implementation of Open
+Firmware (IEEE 1275). On x86 it has a boot menu, starts UEFI boot loaders and
+Linux kernels, and has a Forth prompt. It uses the framebuffer that coreboot
+has set up, and keeps its settings in regions of their own in the flash map.
+
 ## GRUB2
 
 GRUB2 was originally written as a bootloader and that's its most popular
