@@ -10,6 +10,7 @@ build_targets=()
 debug_mode=false
 edk2_pxe=false
 edk2_ipxe=false
+payload=edk2
 cbmem_mode=false
 build_all=false
 build_release=false
@@ -23,9 +24,11 @@ usage() {
 	echo "                   Cannot be used with --debug"
 	echo "  --pxe            Enable EDK2 PXE network support (replaces iPXE)"
 	echo "  --ipxe           Enable EDK2 iPXE network support"
+	echo "  --openbios       Use OpenBIOS as payload instead of edk2"
+	echo "                   Cannot be used with --cbmem, --pxe or --ipxe"
 	echo "  --build-all      Build all supported boards into ../roms/"
 	echo "  --build-release  Build all supported boards into ../roms/<git-version>/"
-	echo "  --show-stats     Print ccache and edk2 payload cache statistics"
+	echo "  --show-stats     Print ccache and payload cache statistics"
 }
 
 sanitize_version() {
@@ -64,6 +67,8 @@ for arg in "$@"; do
 		edk2_pxe=true
 	elif [ "$arg" = "--ipxe" ]; then
 		edk2_ipxe=true
+	elif [ "$arg" = "--openbios" ]; then
+		payload=openbios
 	elif [ "$arg" = "--build-all" ]; then
 		build_all=true
 	elif [ "$arg" = "--build-release" ]; then
@@ -88,6 +93,14 @@ if [ "$debug_mode" = true ] && [ "$cbmem_mode" = true ]; then
 	exit 1
 fi
 
+if [ "$payload" = openbios ]; then
+	if [ "$cbmem_mode" = true ] || [ "$edk2_pxe" = true ] || [ "$edk2_ipxe" = true ]; then
+		echo "Error: --cbmem, --pxe and --ipxe are only for edk2." >&2
+		usage
+		exit 1
+	fi
+fi
+
 # get git rev
 rev=$(git describe --tags --dirty)
 
@@ -100,8 +113,8 @@ mkdir -p "${output_folder}"
 
 # Boards with identical edk2 inputs get byte-identical payloads, so build each
 # variant once per run and reuse it via CONFIG_PAYLOAD_FILE.
-edk2_cache=$(mktemp -d)
-trap 'rm -rf "$edk2_cache"' EXIT
+payload_cache=$(mktemp -d)
+trap 'rm -rf "$payload_cache"' EXIT
 
 # edk2 compiles with $(GCC_BIN)gcc, so a directory with gcc -> ccache routes
 # it through ccache. The remaining GCC_BIN-prefixed tools must be real.
@@ -120,14 +133,14 @@ fi
 # existing file; overriding it with an empty value suppresses them. Its
 # default is relative to the coreboot tree, which loses edk2's entries since
 # edk2 compiles from other directories.
-run_statslog="${edk2_cache}/ccache.stats"
+run_statslog="${payload_cache}/ccache.stats"
 if [ "$show_stats" = true ]; then
 	stats_args=(CCACHE_STATSLOG="$PWD/build/ccache.stats")
 else
 	stats_args=(CCACHE_STATSLOG=)
 fi
-edk2_built=0
-edk2_reused=0
+payload_built=0
+payload_reused=0
 
 # Hash everything the edk2 build consumes. File inputs are hashed by content,
 # not path.
@@ -163,9 +176,9 @@ fi
 
 for device in "${build_targets[@]}"; do
 	if [ "$debug_mode" = true ]; then
-		filename="coreboot_edk2-${device}-mrchromebox_debug_$(date +"%Y%m%d").rom"
+		filename="coreboot_${payload}-${device}-mrchromebox_debug_$(date +"%Y%m%d").rom"
 	else
-		filename="coreboot_edk2-${device}-mrchromebox_$(date +"%Y%m%d").rom"
+		filename="coreboot_${payload}-${device}-mrchromebox_$(date +"%Y%m%d").rom"
 	fi
 	rm -f "${output_folder}/${filename}"*
 	rm -rf ./build
@@ -174,7 +187,12 @@ for device in "${build_targets[@]}"; do
 	echo "CONFIG_LOCALVERSION=\"${rev}\"" >> .config
 	if [ "$debug_mode" = true ]; then
 		echo "CONFIG_CONSOLE_SERIAL=y" >> .config
-		echo "CONFIG_EDK2_DEBUG=y" >> .config
+		if [ "$payload" = edk2 ]; then
+			echo "CONFIG_EDK2_DEBUG=y" >> .config
+		fi
+	fi
+	if [ "$payload" = openbios ]; then
+		echo "CONFIG_PAYLOAD_OPENBIOS=y" >> .config
 	fi
 	if [ "$cbmem_mode" = true ]; then
 		echo "CONFIG_EDK2_CBMEM_LOGGING=y" >> .config
@@ -191,20 +209,28 @@ for device in "${build_targets[@]}"; do
 	fi
 	make clean
 	make olddefconfig
-	edk2_key="$(edk2_payload_key)"
-	edk2_cached="${edk2_cache}/${edk2_key}.fd"
-	if [ -f "$edk2_cached" ]; then
-		echo "Reusing edk2 payload ${edk2_key}"
-		sed -i "s|^CONFIG_PAYLOAD_FILE=.*|CONFIG_PAYLOAD_FILE=\"${edk2_cached}\"|" .config
-		edk2_reused=$((edk2_reused + 1))
+	if [ "$payload" = openbios ]; then
+		# It does not depend on the board
+		payload_key=openbios
+		payload_cached="${payload_cache}/openbios.elf"
+		payload_file=payloads/external/OpenBIOS/build/openbios-amd64.elf
+	else
+		payload_key="$(edk2_payload_key)"
+		payload_cached="${payload_cache}/${payload_key}.fd"
+		payload_file=build/UEFIPAYLOAD.fd
+	fi
+	if [ -f "$payload_cached" ]; then
+		echo "Reusing payload ${payload_key}"
+		sed -i "s|^CONFIG_PAYLOAD_FILE=.*|CONFIG_PAYLOAD_FILE=\"${payload_cached}\"|" .config
+		payload_reused=$((payload_reused + 1))
 	fi
 	if ! make -j"$(nproc)" "${stats_args[@]}"; then
 		echo -e "Error building $device"
 		exit 1
 	fi
-	if [ ! -f "$edk2_cached" ] && [ -f build/UEFIPAYLOAD.fd ]; then
-		cp build/UEFIPAYLOAD.fd "$edk2_cached"
-		edk2_built=$((edk2_built + 1))
+	if [ ! -f "$payload_cached" ] && [ -f "$payload_file" ]; then
+		cp "$payload_file" "$payload_cached"
+		payload_built=$((payload_built + 1))
 	fi
 	if [ "$show_stats" = true ] && [ -f build/ccache.stats ]; then
 		cat build/ccache.stats >> "$run_statslog"
@@ -215,8 +241,8 @@ for device in "${build_targets[@]}"; do
 done
 
 if [ "$show_stats" = true ]; then
-	printf "\nedk2 payloads: %d built, %d reused across %d boards\n" \
-		"$edk2_built" "$edk2_reused" "${#build_targets[@]}"
+	printf "\n%s payloads: %d built, %d reused across %d boards\n" \
+		"$payload" "$payload_built" "$payload_reused" "${#build_targets[@]}"
 	if [ -s "$run_statslog" ]; then
 		printf "\nccache statistics (all boards)\n"
 		CCACHE_STATSLOG="$run_statslog" ccache --show-log-stats -v
